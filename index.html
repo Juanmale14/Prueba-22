@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Horarios Personalizado</title>
+    <!-- Librería para exportar a Excel (SheetJS) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Estilos CSS internos -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap');
+
+        :root {
+            --primary-color: #007bff;
+            --secondary-color: #6c757d;
+            --background-color: #f8f9fa;
+            --surface-color: #ffffff;
+            --text-color: #343a40;
+            --border-color: #dee2e6;
+            --success-color: #28a745;
+            --hover-color: #0056b3;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: var(--surface-color);
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.8em;
+        }
+
+        .tabs {
+            display: flex;
+            background-color: #f1f1f1;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .tab-button {
+            background-color: inherit;
+            border: none;
+            outline: none;
+            cursor: pointer;
+            padding: 14px 16px;
+            transition: background-color 0.3s, color 0.3s;
+            font-size: 1em;
+            font-weight: 500;
+            flex-grow: 1;
+            color: var(--secondary-color);
+        }
+
+        .tab-button:hover {
+            background-color: #ddd;
+        }
+
+        .tab-button.active {
+            background-color: var(--surface-color);
+            color: var(--primary-color);
+            border-bottom: 3px solid var(--primary-color);
+        }
+
+        .tab-content {
+            display: none;
+            padding: 20px;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+        
+        h2 {
+            color: var(--primary-color);
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+            margin-top: 0;
+        }
+
+        /* Estilos para la Pestaña 1: Configuración */
+        .config-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .advisor-section {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            background-color: #fdfdff;
+        }
+        
+        .advisor-section legend {
+            font-weight: 600;
+            color: var(--primary-color);
+            padding: 0 5px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 500;
+            transition: background-color 0.3s, transform 0.2s;
+            display: inline-block;
+            margin-top: 10px;
+        }
+
+        .btn:hover {
+            background-color: var(--hover-color);
+            transform: translateY(-2px);
+        }
+        
+        .btn-success {
+            background-color: var(--success-color);
+        }
+        
+        .btn-success:hover {
+            background-color: #218838;
+        }
+
+        /* Estilos para las Tablas de Horario */
+        .schedule-container {
+            overflow-x: auto;
+        }
+
+        .schedule-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .schedule-table th, .schedule-table td {
+            border: 1px solid var(--border-color);
+            padding: 8px;
+            text-align: center;
+            min-width: 120px;
+        }
+
+        .schedule-table th {
+            background-color: #f2f2f2;
+            font-weight: 600;
+        }
+
+        .schedule-table .time-slot {
+            font-weight: 500;
+            background-color: #f9f9f9;
+            width: 100px;
+        }
+        
+        .schedule-table input[type="checkbox"] {
+            cursor: pointer;
+            width: 20px;
+            height: 20px;
+        }
+        
+        .schedule-table input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        
+        /* Estilos para la Pestaña 4: Previsualización */
+        #preview-content {
+            background-color: #fdfdff;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+        
+        #preview-content h3 {
+            color: var(--primary-color);
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+        
+        #preview-content p {
+            margin-bottom: 5px;
+        }
+        
+        #preview-content ul {
+            padding-left: 20px;
+        }
+        
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: var(--success-color);
+            color: white;
+            padding: 12px 25px;
+            border-radius: 25px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s, visibility 0.5s;
+            z-index: 1000;
+        }
+        
+        .toast.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+    </style>
+<style type="text/css">
+.grande { font-size: 60px; }
+</style>
+<script>
+// Escribir aqui el código Javascript
+</script>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>Generador de Horarios Personalizado</h1>
+        </header>
+
+        <nav class="tabs">
+            <button class="tab-button active" onclick="openTab(event, 'tab1')">1. Configuración del Asesor</button>
+            <button class="tab-button" onclick="openTab(event, 'tab2')">2. Horario de Permanencia</button>
+            <button class="tab-button" onclick="openTab(event, 'tab3')">3. Visitas Programadas</button>
+            <button class="tab-button" onclick="openTab(event, 'tab4')">4. Generar y Exportar</button>
+        </nav>
+
+        <!-- Pestaña 1: Configuración del Asesor -->
+        <div id="tab1" class="tab-content active">
+            <h2>Configuración del Asesor</h2>
+            <p>Define la información de los asesores, el mes y la semana de trabajo.</p>
+            <div id="config-container" class="config-grid">
+                    <fieldset class="advisor-section">
+                        <legend>Asesor 1</legend>
+                        <div class="form-group">
+                            <label for="advisor-name-1">Nombre del Asesor</label>
+                            <input type="text" id="advisor-name-1" placeholder="Ej: Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label for="month-1">Mes</label>
+                            <select id="month-1">
+                                <option value="Enero">Enero</option><option value="Febrero">Febrero</option><option value="Marzo">Marzo</option><option value="Abril">Abril</option><option value="Mayo">Mayo</option><option value="Junio">Junio</option><option value="Julio">Julio</option><option value="Agosto">Agosto</option><option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option><option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="week-1">Semana</label>
+                            <select id="week-1">
+                                <option value="1">Semana 1</option><option value="2">Semana 2</option><option value="3">Semana 3</option><option value="4">Semana 4</option><option value="5">Semana 5</option>
+                            </select>
+                        </div>
+                    </fieldset>
+                
+                    <fieldset class="advisor-section">
+                        <legend>Asesor 2</legend>
+                        <div class="form-group">
+                            <label for="advisor-name-2">Nombre del Asesor</label>
+                            <input type="text" id="advisor-name-2" placeholder="Ej: Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label for="month-2">Mes</label>
+                            <select id="month-2">
+                                <option value="Enero">Enero</option><option value="Febrero">Febrero</option><option value="Marzo">Marzo</option><option value="Abril">Abril</option><option value="Mayo">Mayo</option><option value="Junio">Junio</option><option value="Julio">Julio</option><option value="Agosto">Agosto</option><option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option><option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="week-2">Semana</label>
+                            <select id="week-2">
+                                <option value="1">Semana 1</option><option value="2">Semana 2</option><option value="3">Semana 3</option><option value="4">Semana 4</option><option value="5">Semana 5</option>
+                            </select>
+                        </div>
+                    </fieldset>
+                
+                    <fieldset class="advisor-section">
+                        <legend>Asesor 3</legend>
+                        <div class="form-group">
+                            <label for="advisor-name-3">Nombre del Asesor</label>
+                            <input type="text" id="advisor-name-3" placeholder="Ej: Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label for="month-3">Mes</label>
+                            <select id="month-3">
+                                <option value="Enero">Enero</option><option value="Febrero">Febrero</option><option value="Marzo">Marzo</option><option value="Abril">Abril</option><option value="Mayo">Mayo</option><option value="Junio">Junio</option><option value="Julio">Julio</option><option value="Agosto">Agosto</option><option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option><option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="week-3">Semana</label>
+                            <select id="week-3">
+                                <option value="1">Semana 1</option><option value="2">Semana 2</option><option value="3">Semana 3</option><option value="4">Semana 4</option><option value="5">Semana 5</option>
+                            </select>
+                        </div>
+                    </fieldset>
+                
+                    <fieldset class="advisor-section">
+                        <legend>Asesor 4</legend>
+                        <div class="form-group">
+                            <label for="advisor-name-4">Nombre del Asesor</label>
+                            <input type="text" id="advisor-name-4" placeholder="Ej: Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label for="month-4">Mes</label>
+                            <select id="month-4">
+                                <option value="Enero">Enero</option><option value="Febrero">Febrero</option><option value="Marzo">Marzo</option><option value="Abril">Abril</option><option value="Mayo">Mayo</option><option value="Junio">Junio</option><option value="Julio">Julio</option><option value="Agosto">Agosto</option><option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option><option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="week-4">Semana</label>
+                            <select id="week-4">
+                                <option value="1">Semana 1</option><option value="2">Semana 2</option><option value="3">Semana 3</option><option value="4">Semana 4</option><option value="5">Semana 5</option>
+                            </select>
+                        </div>
+                    </fieldset>
+                
+                    <fieldset class="advisor-section">
+                        <legend>Asesor 5</legend>
+                        <div class="form-group">
+                            <label for="advisor-name-5">Nombre del Asesor</label>
+                            <input type="text" id="advisor-name-5" placeholder="Ej: Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label for="month-5">Mes</label>
+                            <select id="month-5">
+                                <option value="Enero">Enero</option><option value="Febrero">Febrero</option><option value="Marzo">Marzo</option><option value="Abril">Abril</option><option value="Mayo">Mayo</option><option value="Junio">Junio</option><option value="Julio">Julio</option><option value="Agosto">Agosto</option><option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option><option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="week-5">Semana</label>
+                            <select id="week-5">
+                                <option value="1">Semana 1</option><option value="2">Semana 2</option><option value="3">Semana 3</option><option value="4">Semana 4</option><option value="5">Semana 5</option>
+                            </select>
+                        </div>
+                    </fieldset>
+                
+                    <fieldset class="advisor-section">
+                        <legend>Asesor 6</legend>
+                        <div class="form-group">
+                            <label for="advisor-name-6">Nombre del Asesor</label>
+                            <input type="text" id="advisor-name-6" placeholder="Ej: Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label for="month-6">Mes</label>
+                            <select id="month-6">
+                                <option value="Enero">Enero</option><option value="Febrero">Febrero</option><option value="Marzo">Marzo</option><option value="Abril">Abril</option><option value="Mayo">Mayo</option><option value="Junio">Junio</option><option value="Julio">Julio</option><option value="Agosto">Agosto</option><option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option><option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="week-6">Semana</label>
+                            <select id="week-6">
+                                <option value="1">Semana 1</option><option value="2">Semana 2</option><option value="3">Semana 3</option><option value="4">Semana 4</option><option value="5">Semana 5</option>
+                            </select>
+                        </div>
+                    </fieldset>
+                
+                    <fieldset class="advisor-section">
+                        <legend>Asesor 7</legend>
+                        <div class="form-group">
+                            <label for="advisor-name-7">Nombre del Asesor</label>
+                            <input type="text" id="advisor-name-7" placeholder="Ej: Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label for="month-7">Mes</label>
+                            <select id="month-7">
+                                <option value="Enero">Enero</option><option value="Febrero">Febrero</option><option value="Marzo">Marzo</option><option value="Abril">Abril</option><option value="Mayo">Mayo</option><option value="Junio">Junio</option><option value="Julio">Julio</option><option value="Agosto">Agosto</option><option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option><option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="week-7">Semana</label>
+                            <select id="week-7">
+                                <option value="1">Semana 1</option><option value="2">Semana 2</option><option value="3">Semana 3</option><option value="4">Semana 4</option><option value="5">Semana 5</option>
+                            </select>
+                        </div>
+                    </fieldset>
+                
+                    <fieldset class="advisor-section">
+                        <legend>Asesor 8</legend>
+                        <div class="form-group">
+                            <label for="advisor-name-8">Nombre del Asesor</label>
+                            <input type="text" id="advisor-name-8" placeholder="Ej: Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label for="month-8">Mes</label>
+                            <select id="month-8">
+                                <option value="Enero">Enero</option><option value="Febrero">Febrero</option><option value="Marzo">Marzo</option><option value="Abril">Abril</option><option value="Mayo">Mayo</option><option value="Junio">Junio</option><option value="Julio">Julio</option><option value="Agosto">Agosto</option><option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option><option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="week-8">Semana</label>
+                            <select id="week-8">
+                                <option value="1">Semana 1</option><option value="2">Semana 2</option><option value="3">Semana 3</option><option value="4">Semana 4</option><option value="5">Semana 5</option>
+                            </select>
+                        </div>
+                    </fieldset>
+                
+                    <fieldset class="advisor-section">
+                        <legend>Asesor 9</legend>
+                        <div class="form-group">
+                            <label for="advisor-name-9">Nombre del Asesor</label>
+                            <input type="text" id="advisor-name-9" placeholder="Ej: Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label for="month-9">Mes</label>
+                            <select id="month-9">
+                                <option value="Enero">Enero</option><option value="Febrero">Febrero</option><option value="Marzo">Marzo</option><option value="Abril">Abril</option><option value="Mayo">Mayo</option><option value="Junio">Junio</option><option value="Julio">Julio</option><option value="Agosto">Agosto</option><option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option><option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="week-9">Semana</label>
+                            <select id="week-9">
+                                <option value="1">Semana 1</option><option value="2">Semana 2</option><option value="3">Semana 3</option><option value="4">Semana 4</option><option value="5">Semana 5</option>
+                            </select>
+                        </div>
+                    </fieldset>
+                
+                    <fieldset class="advisor-section">
+                        <legend>Asesor 10</legend>
+                        <div class="form-group">
+                            <label for="advisor-name-10">Nombre del Asesor</label>
+                            <input type="text" id="advisor-name-10" placeholder="Ej: Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label for="month-10">Mes</label>
+                            <select id="month-10">
+                                <option value="Enero">Enero</option><option value="Febrero">Febrero</option><option value="Marzo">Marzo</option><option value="Abril">Abril</option><option value="Mayo">Mayo</option><option value="Junio">Junio</option><option value="Julio">Julio</option><option value="Agosto">Agosto</option><option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option><option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="week-10">Semana</label>
+                            <select id="week-10">
+                                <option value="1">Semana 1</option><option value="2">Semana 2</option><option value="3">Semana 3</option><option value="4">Semana 4</option><option value="5">Semana 5</option>
+                            </select>
+                        </div>
+                    </fieldset>
+                </div>
+            <button id="save-config-btn" class="btn">Guardar Configuración</button>
+        </div>
+
+        <!-- Pestaña 2: Horario de Permanencia en Centro -->
+        <div id="tab2" class="tab-content">
+            <h2>Horario de Permanencia en Centro</h2>
+            <p>Marca las casillas para indicar las horas fijas de permanencia en el centro.</p>
+            <div id="permanence-schedule-container" class="schedule-container"><table class="schedule-table"><thead><tr><th>Horario</th><th>Lunes</th><th>Martes</th><th>Miércoles</th><th>Jueves</th><th>Viernes</th></tr></thead><tbody><tr><td class="time-slot">8:00 - 9:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-800-900" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-800-900" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-800-900" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-800-900" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-800-900" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">9:00 - 10:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-900-1000" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-900-1000" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-900-1000" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-900-1000" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-900-1000" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">10:00 - 11:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-1000-1100" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-1000-1100" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-1000-1100" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-1000-1100" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-1000-1100" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">11:00 - 12:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-1100-1200" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-1100-1200" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-1100-1200" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-1100-1200" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-1100-1200" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">12:00 - 13:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-1200-1300" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-1200-1300" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-1200-1300" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-1200-1300" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-1200-1300" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">13:00 - 14:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-1300-1400" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-1300-1400" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-1300-1400" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-1300-1400" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-1300-1400" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">14:00 - 15:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-1400-1500" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-1400-1500" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-1400-1500" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-1400-1500" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-1400-1500" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">15:00 - 16:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-1500-1600" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-1500-1600" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-1500-1600" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-1500-1600" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-1500-1600" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">16:00 - 17:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-1600-1700" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-1600-1700" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-1600-1700" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-1600-1700" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-1600-1700" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">17:00 - 18:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-1700-1800" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-1700-1800" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-1700-1800" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-1700-1800" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-1700-1800" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">18:00 - 19:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-1800-1900" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-1800-1900" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-1800-1900" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-1800-1900" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-1800-1900" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">19:00 - 20:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-1900-2000" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-1900-2000" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-1900-2000" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-1900-2000" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-1900-2000" onchange="saveScheduleData('permanenceSchedule')"></td></tr><tr><td class="time-slot">20:00 - 21:00</td><td><input type="checkbox" id="permanence-schedule-container-Lunes-2000-2100" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Martes-2000-2100" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Miércoles-2000-2100" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Jueves-2000-2100" onchange="saveScheduleData('permanenceSchedule')"></td><td><input type="checkbox" id="permanence-schedule-container-Viernes-2000-2100" onchange="saveScheduleData('permanenceSchedule')"></td></tr></tbody></table></div>
+        </div>
+
+        <!-- Pestaña 3: Visitas a Centros Programadas -->
+        <div id="tab3" class="tab-content">
+            <h2>Visitas a Centros Programadas</h2>
+            <p>Introduce los detalles de las visitas programadas para cada franja horaria.</p>
+            <div id="visits-schedule-container" class="schedule-container"><table class="schedule-table"><thead><tr><th>Horario</th><th>Lunes</th><th>Martes</th><th>Miércoles</th><th>Jueves</th><th>Viernes</th></tr></thead><tbody><tr><td class="time-slot">8:00 - 9:00</td><td><input type="text" id="visits-schedule-container-Lunes-800-900" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-800-900" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-800-900" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-800-900" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-800-900" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">9:00 - 10:00</td><td><input type="text" id="visits-schedule-container-Lunes-900-1000" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-900-1000" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-900-1000" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-900-1000" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-900-1000" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">10:00 - 11:00</td><td><input type="text" id="visits-schedule-container-Lunes-1000-1100" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-1000-1100" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-1000-1100" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-1000-1100" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-1000-1100" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">11:00 - 12:00</td><td><input type="text" id="visits-schedule-container-Lunes-1100-1200" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-1100-1200" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-1100-1200" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-1100-1200" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-1100-1200" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">12:00 - 13:00</td><td><input type="text" id="visits-schedule-container-Lunes-1200-1300" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-1200-1300" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-1200-1300" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-1200-1300" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-1200-1300" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">13:00 - 14:00</td><td><input type="text" id="visits-schedule-container-Lunes-1300-1400" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-1300-1400" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-1300-1400" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-1300-1400" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-1300-1400" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">14:00 - 15:00</td><td><input type="text" id="visits-schedule-container-Lunes-1400-1500" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-1400-1500" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-1400-1500" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-1400-1500" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-1400-1500" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">15:00 - 16:00</td><td><input type="text" id="visits-schedule-container-Lunes-1500-1600" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-1500-1600" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-1500-1600" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-1500-1600" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-1500-1600" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">16:00 - 17:00</td><td><input type="text" id="visits-schedule-container-Lunes-1600-1700" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-1600-1700" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-1600-1700" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-1600-1700" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-1600-1700" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">17:00 - 18:00</td><td><input type="text" id="visits-schedule-container-Lunes-1700-1800" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-1700-1800" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-1700-1800" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-1700-1800" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-1700-1800" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">18:00 - 19:00</td><td><input type="text" id="visits-schedule-container-Lunes-1800-1900" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-1800-1900" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-1800-1900" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-1800-1900" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-1800-1900" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">19:00 - 20:00</td><td><input type="text" id="visits-schedule-container-Lunes-1900-2000" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-1900-2000" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-1900-2000" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-1900-2000" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-1900-2000" onchange="saveScheduleData('visitsSchedule')"></td></tr><tr><td class="time-slot">20:00 - 21:00</td><td><input type="text" id="visits-schedule-container-Lunes-2000-2100" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Martes-2000-2100" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Miércoles-2000-2100" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Jueves-2000-2100" onchange="saveScheduleData('visitsSchedule')"></td><td><input type="text" id="visits-schedule-container-Viernes-2000-2100" onchange="saveScheduleData('visitsSchedule')"></td></tr></tbody></table></div>
+        </div>
+
+        <!-- Pestaña 4: Generar y Exportar Horario Final -->
+        <div id="tab4" class="tab-content">
+            <h2>Generar Horario Final</h2>
+            <p>Aquí se muestra un resumen consolidado de toda la información introducida.</p>
+            <div id="preview-content">
+                <!-- La previsualización se generará aquí -->
+            </div>
+            <button id="export-btn" class="btn btn-success">Exportar a Excel</button>
+        </div>
+    </div>
+    
+    <div id="toast" class="toast">¡Configuración guardada!</div>
+
+    <script>
+        // --- VARIABLES GLOBALES ---
+        // Se mueven las constantes fuera del listener para que sean accesibles globalmente por todas las funciones.
+        const days = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"];
+        const hours = [];
+        for (let i = 8; i <= 20; i++) {
+            hours.push(`${i}:00 - ${i + 1}:00`);
+        }
+        const months = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- INICIALIZACIÓN ---
+            
+            // Generar contenido dinámico
+            generateAdvisorConfigSections();
+            generateScheduleTable('permanence-schedule-container', 'checkbox');
+            generateScheduleTable('visits-schedule-container', 'text');
+            
+            // Cargar datos guardados
+            loadConfigData();
+            loadScheduleData('permanenceSchedule');
+            loadScheduleData('visitsSchedule');
+
+            // Asignar event listeners a los botones principales
+            document.getElementById('save-config-btn').addEventListener('click', saveConfigData);
+            document.getElementById('export-btn').addEventListener('click', exportToExcel);
+        });
+
+        // --- LÓGICA DE PESTAÑAS ---
+        function openTab(evt, tabName) {
+            let i, tabcontent, tablinks;
+            tabcontent = document.getElementsByClassName("tab-content");
+            for (i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].classList.remove('active');
+            }
+            tablinks = document.getElementsByClassName("tab-button");
+            for (i = 0; i < tablinks.length; i++) {
+                tablinks[i].classList.remove('active');
+            }
+            document.getElementById(tabName).classList.add('active');
+            evt.currentTarget.classList.add('active');
+            
+            // Si se abre la pestaña de exportación, generar la previsualización
+            if (tabName === 'tab4') {
+                generatePreview();
+            }
+        }
+
+        // --- PESTAÑA 1: CONFIGURACIÓN ---
+        function generateAdvisorConfigSections() {
+            const container = document.getElementById('config-container');
+            let html = '';
+            for (let i = 1; i <= 10; i++) {
+                html += `
+                    <fieldset class="advisor-section">
+                        <legend>Asesor ${i}</legend>
+                        <div class="form-group">
+                            <label for="advisor-name-${i}">Nombre del Asesor</label>
+                            <input type="text" id="advisor-name-${i}" placeholder="Ej: Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label for="month-${i}">Mes</label>
+                            <select id="month-${i}">
+                                ${months.map(month => `<option value="${month}">${month}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="week-${i}">Semana</label>
+                            <select id="week-${i}">
+                                ${[1, 2, 3, 4, 5].map(week => `<option value="${week}">Semana ${week}</option>`).join('')}
+                            </select>
+                        </div>
+                    </fieldset>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        function saveConfigData() {
+            const configData = [];
+            for (let i = 1; i <= 10; i++) {
+                const name = document.getElementById(`advisor-name-${i}`).value;
+                const month = document.getElementById(`month-${i}`).value;
+                const week = document.getElementById(`week-${i}`).value;
+                // Solo guardar si hay un nombre de asesor
+                if (name.trim() !== '') {
+                    configData.push({ id: i, name, month, week });
+                }
+            }
+            localStorage.setItem('advisorConfig', JSON.stringify(configData));
+            showToast('¡Configuración guardada con éxito!');
+        }
+
+        function loadConfigData() {
+            const configData = JSON.parse(localStorage.getItem('advisorConfig'));
+            if (configData) {
+                configData.forEach(data => {
+                    document.getElementById(`advisor-name-${data.id}`).value = data.name;
+                    document.getElementById(`month-${data.id}`).value = data.month;
+                    document.getElementById(`week-${data.id}`).value = data.week;
+                });
+            }
+        }
+        
+        // --- PESTAÑAS 2 y 3: HORARIOS ---
+        function generateScheduleTable(containerId, inputType) {
+            const container = document.getElementById(containerId);
+            let table = '<table class="schedule-table">';
+            // Cabecera
+            table += '<thead><tr><th>Horario</th>';
+            days.forEach(day => table += `<th>${day}</th>`);
+            table += '</tr></thead>';
+            // Cuerpo
+            table += '<tbody>';
+            hours.forEach(hour => {
+                table += `<tr><td class="time-slot">${hour}</td>`;
+                days.forEach(day => {
+                    const cellId = `${containerId}-${day}-${hour}`.replace(/[\s:]/g, '');
+                    if (inputType === 'checkbox') {
+                        table += `<td><input type="checkbox" id="${cellId}" onchange="saveScheduleData('${containerId.includes('permanence') ? 'permanenceSchedule' : 'visitsSchedule'}')"></td>`;
+                    } else {
+                        table += `<td><input type="text" id="${cellId}" onchange="saveScheduleData('${containerId.includes('permanence') ? 'permanenceSchedule' : 'visitsSchedule'}')"></td>`;
+                    }
+                });
+                table += '</tr>';
+            });
+            table += '</tbody></table>';
+            container.innerHTML = table;
+        }
+
+        function saveScheduleData(storageKey) {
+            const scheduleData = {};
+            const prefix = storageKey === 'permanenceSchedule' ? 'permanence-schedule-container' : 'visits-schedule-container';
+            const inputType = storageKey === 'permanenceSchedule' ? 'checkbox' : 'text';
+
+            hours.forEach(hour => {
+                days.forEach(day => {
+                    const cellId = `${prefix}-${day}-${hour}`.replace(/[\s:]/g, '');
+                    const element = document.getElementById(cellId);
+                    if (element) {
+                        if (inputType === 'checkbox') {
+                            if (element.checked) {
+                                scheduleData[cellId] = true;
+                            }
+                        } else {
+                            if (element.value.trim() !== '') {
+                                scheduleData[cellId] = element.value;
+                            }
+                        }
+                    }
+                });
+            });
+            localStorage.setItem(storageKey, JSON.stringify(scheduleData));
+        }
+
+        function loadScheduleData(storageKey) {
+            const scheduleData = JSON.parse(localStorage.getItem(storageKey));
+            if (scheduleData) {
+                for (const cellId in scheduleData) {
+                    const element = document.getElementById(cellId);
+                    if (element) {
+                        if (element.type === 'checkbox') {
+                            element.checked = scheduleData[cellId];
+                        } else {
+                            element.value = scheduleData[cellId];
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- PESTAÑA 4: PREVISUALIZACIÓN Y EXPORTACIÓN ---
+        function generatePreview() {
+            const previewContainer = document.getElementById('preview-content');
+            let html = '<h3>Configuración de Asesores</h3>';
+
+            const configData = JSON.parse(localStorage.getItem('advisorConfig')) || [];
+            if (configData.length > 0) {
+                html += '<ul>';
+                configData.forEach(c => {
+                    html += `<li><strong>${c.name}</strong> - Mes: ${c.month}, Semana: ${c.week}</li>`;
+                });
+                html += '</ul>';
+            } else {
+                html += '<p>No hay configuración de asesores guardada.</p>';
+            }
+
+            html += '<h3>Horario Combinado</h3>';
+            html += '<div class="schedule-container"><table class="schedule-table">';
+            html += '<thead><tr><th>Horario</th>';
+            days.forEach(day => html += `<th>${day}</th>`);
+            html += '</tr></thead><tbody>';
+            
+            const permanenceData = JSON.parse(localStorage.getItem('permanenceSchedule')) || {};
+            const visitsData = JSON.parse(localStorage.getItem('visitsSchedule')) || {};
+
+            hours.forEach(hour => {
+                html += `<tr><td class="time-slot">${hour}</td>`;
+                days.forEach(day => {
+                    const pCellId = `permanence-schedule-container-${day}-${hour}`.replace(/[\s:]/g, '');
+                    const vCellId = `visits-schedule-container-${day}-${hour}`.replace(/[\s:]/g, '');
+                    
+                    let cellContent = '';
+                    if (permanenceData[pCellId]) {
+                        cellContent += '<strong>Permanencia</strong><br>';
+                    }
+                    if (visitsData[vCellId]) {
+                        cellContent += `<em>Visita: ${visitsData[vCellId]}</em>`;
+                    }
+                    html += `<td>${cellContent || '-'}</td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '</tbody></table></div>';
+            previewContainer.innerHTML = html;
+        }
+
+        function exportToExcel() {
+            // 1. Recoger datos
+            const configData = JSON.parse(localStorage.getItem('advisorConfig')) || [];
+            const permanenceData = JSON.parse(localStorage.getItem('permanenceSchedule')) || {};
+            const visitsData = JSON.parse(localStorage.getItem('visitsSchedule')) || {};
+
+            // 2. Crear un nuevo libro de trabajo
+            const wb = XLSX.utils.book_new();
+
+            // 3. Hoja de Configuración
+            if (configData.length > 0) {
+                const configWSData = configData.map(c => ({
+                    "ID Asesor": c.id,
+                    "Nombre": c.name,
+                    "Mes": c.month,
+                    "Semana": c.week
+                }));
+                const configWS = XLSX.utils.json_to_sheet(configWSData);
+                XLSX.utils.book_append_sheet(wb, configWS, "Configuración Asesores");
+            }
+
+            // 4. Hoja de Horario Consolidado
+            const scheduleExportData = [];
+            // Encabezados
+            const headers = ["Horario", ...days];
+            scheduleExportData.push(headers);
+            // Filas
+            hours.forEach(hour => {
+                const row = [hour];
+                days.forEach(day => {
+                    const pCellId = `permanence-schedule-container-${day}-${hour}`.replace(/[\s:]/g, '');
+                    const vCellId = `visits-schedule-container-${day}-${hour}`.replace(/[\s:]/g, '');
+                    let cellText = '';
+                    if (permanenceData[pCellId]) cellText += 'PERMANENCIA. ';
+                    if (visitsData[vCellId]) cellText += `VISITA: ${visitsData[vCellId]}`;
+                    row.push(cellText.trim());
+                });
+                scheduleExportData.push(row);
+            });
+            
+            const scheduleWS = XLSX.utils.aoa_to_sheet(scheduleExportData);
+            XLSX.utils.book_append_sheet(wb, scheduleWS, "Horario Consolidado");
+
+            // 5. Generar y descargar el archivo
+            const fileName = `Horario_Personalizado_${new Date().toISOString().slice(0,10)}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+            
+            showToast('¡Horario exportado a Excel!');
+        }
+        
+        // --- UTILIDADES ---
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+    </script>
+
+
+
+</body></html>
